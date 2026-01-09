@@ -94,31 +94,32 @@ const initScene = () => {
 };
 
 // 创建楼层
-const createFloors = () => {
-  // 清除现有楼层
-  floors.forEach(floor => {
-    scene.remove(floor);
-  });
-  floors = [];
+  const createFloors = () => {
+    // 清除现有楼层
+    floors.forEach(floor => {
+      scene.remove(floor);
+    });
+    floors = [];
 
-  // 1楼
-  const floor1 = createFloor(0, '1楼', 0x87CEEB);
-  scene.add(floor1);
-  floors.push(floor1);
+    // 使用更柔和、更协调的颜色方案
+    // 1楼
+    const floor1 = createFloor(0, '1楼', 0xf0f9ff); // 极浅蓝
+    scene.add(floor1);
+    floors.push(floor1);
 
-  // 2楼
-  const floor2 = createFloor(2, '2楼', 0xFFB6C1);
-  scene.add(floor2);
-  floors.push(floor2);
+    // 2楼
+    const floor2 = createFloor(2, '2楼', 0xf8fafc); // 浅灰
+    scene.add(floor2);
+    floors.push(floor2);
 
-  // 3楼
-  const floor3 = createFloor(3, '3楼', 0x98FB98);
-  scene.add(floor3);
-  floors.push(floor3);
+    // 3楼
+    const floor3 = createFloor(3, '3楼', 0xf0fdf4); // 极浅绿
+    scene.add(floor3);
+    floors.push(floor3);
 
-  // 初始显示当前楼层
-  toggleFloorVisibility();
-};
+    // 初始显示当前楼层
+    toggleFloorVisibility();
+  };
 
 // 创建单个楼层
   const createFloor = (height, label, color) => {

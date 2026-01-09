@@ -122,10 +122,10 @@
       <main class="grid-column center-column">
         <div class="glass-card map-card">
           <div class="card-absolute-header">
-            <h3>📍 实时位置监控 (LBS)</h3>
+            <h3>📍 老人实时位置监测</h3>
             <div class="live-tag">LIVE</div>
           </div>
-          <div ref="mapChart" class="echarts-container map-chart"></div>
+          <LocationMap :residents="residents" :title="'老人实时位置监测'" />
           <div class="grid-overlay"></div>
         </div>
 
@@ -198,6 +198,7 @@ import { ref, onMounted, onUnmounted, computed, nextTick } from 'vue';
 import * as echarts from 'echarts';
 import request from '@/utils/request'; // 引入请求工具
 import { ElMessage } from 'element-plus';
+import LocationMap from '@/components/GIS/LocationMap.vue'; // 引入位置地图组件
 
 // --- 响应式数据 ---
 const currentTime = ref(new Date().toLocaleString());
@@ -218,12 +219,10 @@ const currentResident = computed(() => {
 });
 
 // DOM Refs
-const mapChart = ref(null);
 const trendChart = ref(null);
 const hrGauge = ref(null);
 const spo2Gauge = ref(null);
 
-let charts = [];
 let timer = null;
 let chartInstanceTrend = null;
 let chartInstanceHr = null;
@@ -442,40 +441,7 @@ const updateTrendChart = async () => {
   chartInstanceTrend.setOption(option, true); // true 表示不合并，完全重绘
 };
 
-// 初始化 LBS 地图 (保持模拟)
-const initMapChart = () => {
-  if (!mapChart.value) return;
-  const chart = echarts.init(mapChart.value);
-  charts.push(chart);
 
-  const traceData = Array.from({length: 20}, (_, i) => [
-    50 + Math.cos(i/3) * 20 + Math.random() * 5, 
-    50 + Math.sin(i/3) * 20 + Math.random() * 5
-  ]);
-
-  const option = {
-    backgroundColor: 'transparent',
-    grid: { top: 0, bottom: 0, left: 0, right: 0 },
-    xAxis: { show: false, min: 0, max: 100 },
-    yAxis: { show: false, min: 0, max: 100 },
-    series: [
-      {
-        type: 'line', smooth: true,
-        data: traceData,
-        lineStyle: { color: '#06b6d4', width: 3, shadowBlur: 10, shadowColor: '#06b6d4' },
-        symbol: 'none'
-      },
-      {
-        type: 'effectScatter', coordinateSystem: 'cartesian2d',
-        data: [traceData[traceData.length - 1]],
-        symbolSize: 24,
-        rippleEffect: { brushType: 'stroke', scale: 6, color: '#22d3ee' },
-        itemStyle: { color: '#0891b2', shadowBlur: 20, shadowColor: '#22d3ee' },
-      }
-    ]
-  };
-  chart.setOption(option);
-};
 
 // --- 工具函数 ---
 const formatTime = (timeStr) => {
@@ -501,15 +467,12 @@ const calcPercent = (val, total) => {
 };
 
 const handleResize = () => {
-  [chartInstanceTrend, chartInstanceHr, chartInstanceSpo2, ...charts].forEach(c => c && c.resize());
+  [chartInstanceTrend, chartInstanceHr, chartInstanceSpo2].forEach(c => c && c.resize());
 };
 
 // --- 生命周期 ---
 onMounted(() => {
   fetchResidents(); // 启动数据加载链
-  
-  // 初始化不需要数据的地图
-  setTimeout(() => initMapChart(), 100);
 
   window.addEventListener('resize', handleResize);
   timer = setInterval(() => currentTime.value = new Date().toLocaleString(), 1000);
@@ -518,18 +481,18 @@ onMounted(() => {
 onUnmounted(() => {
   window.removeEventListener('resize', handleResize);
   clearInterval(timer);
-  [chartInstanceTrend, chartInstanceHr, chartInstanceSpo2, ...charts].forEach(c => c && c.dispose());
+  [chartInstanceTrend, chartInstanceHr, chartInstanceSpo2].forEach(c => c && c.dispose());
 });
 </script>
 
 <style scoped>
 /* --- 样式保持之前的 Modern Dashboard 风格，仅增加 input-label 样式 --- */
 .monitor-dashboard {
-  --bg-dark: #0f172a;
-  --card-bg: rgba(30, 41, 59, 0.6);
-  --card-border: rgba(255, 255, 255, 0.08);
-  --text-main: #f1f5f9;
-  --text-muted: #94a3b8;
+  --bg-light: #f8fafc;
+  --card-bg: rgba(255, 255, 255, 0.8);
+  --card-border: rgba(0, 0, 0, 0.1);
+  --text-main: #1e293b;
+  --text-muted: #64748b;
   --accent-cyan: #06b6d4;
   --accent-blue: #3b82f6;
   --accent-red: #f43f5e;
@@ -537,10 +500,10 @@ onUnmounted(() => {
   --glass-blur: 12px;
   
   min-height: 100vh;
-  background-color: var(--bg-dark);
+  background-color: var(--bg-light);
   background-image: 
-    radial-gradient(circle at 10% 10%, rgba(6, 182, 212, 0.15), transparent 40%),
-    radial-gradient(circle at 90% 90%, rgba(59, 130, 246, 0.15), transparent 40%);
+    radial-gradient(circle at 10% 10%, rgba(6, 182, 212, 0.1), transparent 40%),
+    radial-gradient(circle at 90% 90%, rgba(59, 130, 246, 0.1), transparent 40%);
   color: var(--text-main);
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   display: flex;
@@ -559,11 +522,11 @@ onUnmounted(() => {
   border-bottom: 1px solid var(--card-border);
 }
 .header-left { display: flex; align-items: center; gap: 10px; }
-.logo-mark { width: 28px; height: 28px; background: var(--accent-blue); color: white; border-radius: 6px; display: flex; align-items: center; justify-content: center; }
-.header-title h1 { font-size: 18px; margin: 0; font-weight: 600; }
+.logo-mark { width: 28px; height: 28px; background: linear-gradient(135deg, var(--accent-blue), var(--accent-cyan)); color: white; border-radius: 6px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(59, 130, 246, 0.3); }
+.header-title h1 { font-size: 18px; margin: 0; font-weight: 600; color: var(--text-main); }
 .subtitle { font-size: 11px; color: var(--text-muted); opacity: 0.8; margin-left: 8px; }
 .header-right { display: flex; align-items: center; gap: 16px; font-size: 13px; }
-.status-indicator { display: flex; align-items: center; gap: 6px; color: var(--accent-green); background: rgba(16, 185, 129, 0.1); padding: 2px 8px; border-radius: 20px; font-size: 12px; }
+.status-indicator { display: flex; align-items: center; gap: 6px; color: var(--accent-green); background: rgba(16, 185, 129, 0.1); padding: 2px 8px; border-radius: 20px; font-size: 12px; border: 1px solid rgba(16, 185, 129, 0.2); }
 .dot.pulse { width: 6px; height: 6px; background: currentColor; border-radius: 50%; animation: pulse 2s infinite; }
 .time-display { font-family: monospace; color: var(--text-muted); font-size: 14px; }
 @keyframes pulse {
@@ -594,16 +557,20 @@ onUnmounted(() => {
   flex-direction: column;
   position: relative;
   transition: all 0.2s ease;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
 }
-.glass-card:hover { border-color: rgba(255, 255, 255, 0.2); box-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.5); }
-.card-header { font-size: 13px; font-weight: 600; color: var(--accent-cyan); display: flex; align-items: center; gap: 6px; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
+.glass-card:hover { border-color: rgba(0, 0, 0, 0.15); box-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.1); }
+.card-header { font-size: 13px; font-weight: 600; color: var(--accent-blue); display: flex; align-items: center; gap: 6px; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
 .card-header.transparent { position: absolute; top: 14px; left: 14px; z-index: 10; margin: 0; }
 
 /* Control & Profile */
 .input-label { font-size: 10px; color: var(--text-muted); margin-bottom: 4px; display: block; }
-.modern-select { width: 100%; background: rgba(0,0,0,0.3); border: 1px solid var(--card-border); color: var(--text-main); padding: 6px 10px; border-radius: 6px; outline: none; font-size: 12px; }
+.modern-select { width: 100%; background: rgba(255,255,255,0.9); border: 1px solid var(--card-border); color: var(--text-main); padding: 6px 10px; border-radius: 6px; outline: none; font-size: 12px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05); }
+.modern-select:focus { border-color: var(--accent-blue); box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.1); }
 .control-row { margin-bottom: 10px; }
-.refresh-btn { background: var(--accent-blue); border: none; padding: 8px; border-radius: 6px; color: white; font-weight: 500; cursor: pointer; font-size: 12px; width: 100%; margin-top: 4px; }
+.refresh-btn { background: var(--accent-blue); border: none; padding: 8px; border-radius: 6px; color: white; font-weight: 500; cursor: pointer; font-size: 12px; width: 100%; margin-top: 4px; box-shadow: 0 2px 4px rgba(59, 130, 246, 0.2); transition: all 0.2s ease; }
+.refresh-btn:hover:not(:disabled) { background: #2563eb; transform: translateY(-1px); box-shadow: 0 4px 8px rgba(59, 130, 246, 0.3); }
+.refresh-btn:active:not(:disabled) { transform: translateY(0); }
 .refresh-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 
 .profile-body { display: flex; align-items: center; gap: 12px; }
@@ -630,12 +597,12 @@ onUnmounted(() => {
 .sleep-meta { font-size: 10px; color: var(--text-muted); text-align: center; margin-top: 8px; }
 
 /* Center */
-.map-card { flex: 2; overflow: hidden; padding: 0; border: 1px solid rgba(6, 182, 212, 0.2); }
-.card-absolute-header { position: absolute; top: 14px; left: 14px; z-index: 10; display: flex; align-items: center; gap: 8px; }
+.map-card { flex: 2; overflow: hidden; padding: 0; border: 1px solid var(--card-border); background: white; }
+.card-absolute-header { position: absolute; top: 14px; left: 14px; z-index: 10; display: flex; align-items: center; gap: 8px; background: rgba(255, 255, 255, 0.9); backdrop-filter: blur(10px); padding: 6px 12px; border-radius: 8px; border: 1px solid var(--card-border); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1); }
 .card-absolute-header h3 { margin: 0; font-size: 15px; color: var(--text-main); }
-.live-tag { background: var(--accent-red); color: white; font-size: 9px; padding: 2px 5px; border-radius: 3px; font-weight: bold; animation: pulse 2s infinite; }
+.live-tag { background: var(--accent-red); color: white; font-size: 9px; padding: 2px 5px; border-radius: 3px; font-weight: bold; animation: pulse 2s infinite; box-shadow: 0 1px 3px rgba(244, 63, 94, 0.3); }
 .echarts-container { width: 100%; height: 100%; }
-.grid-overlay { position: absolute; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none; background-image: linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px); background-size: 40px 40px; }
+.grid-overlay { position: absolute; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none; background-image: linear-gradient(rgba(0,0,0,0.02) 1px, transparent 1px), linear-gradient(90deg, rgba(0,0,0,0.02) 1px, transparent 1px); background-size: 40px 40px; }
 .trend-card { flex: 2; }
 .trend-chart { width: 100%; height: 100%; min-height: 180px; }
 
@@ -646,8 +613,8 @@ onUnmounted(() => {
 .gauge-meta { font-size: 11px; color: var(--text-muted); margin-top: -8px; }
 
 .advice-content { display: flex; gap: 10px; font-size: 12px; line-height: 1.4; color: var(--text-main); }
-.ai-avatar { width: 28px; height: 28px; background: linear-gradient(135deg, #ec4899, #8b5cf6); border-radius: 6px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 10px; }
-.ai-bubble { background: rgba(255,255,255,0.05); padding: 8px; border-radius: 0 10px 10px 10px; border: 1px solid var(--card-border); }
+.ai-avatar { width: 28px; height: 28px; background: linear-gradient(135deg, #ec4899, #8b5cf6); border-radius: 6px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 10px; color: white; box-shadow: 0 2px 8px rgba(139, 92, 246, 0.3); }
+.ai-bubble { background: rgba(255,255,255,0.8); padding: 8px; border-radius: 0 10px 10px 10px; border: 1px solid var(--card-border); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05); }
 .ai-bubble p { margin: 0; }
 
 .log-card { flex: 1; min-height: 180px; display: flex; flex-direction: column; }
@@ -655,7 +622,7 @@ onUnmounted(() => {
 .stream-item { display: flex; gap: 10px; padding-bottom: 12px; position: relative; }
 .stream-time { font-family: monospace; font-size: 10px; color: var(--text-muted); min-width: 30px; text-align: right; padding-top: 2px; }
 .stream-line { display: flex; flex-direction: column; align-items: center; width: 12px; }
-.stream-line .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--card-border); z-index: 2; border: 1px solid var(--bg-dark); }
+.stream-line .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--card-border); z-index: 2; border: 1px solid #ffffff; }
 .stream-line .line { width: 1px; flex: 1; background: var(--card-border); margin-top: -2px; }
 .stream-content { font-size: 11px; color: var(--text-main); padding-top: 0; width: 100%; }
 .log-title { font-weight: 600; color: #f43f5e; margin-bottom: 2px; }
@@ -667,8 +634,9 @@ onUnmounted(() => {
 
 /* Scrollbar */
 ::-webkit-scrollbar { width: 4px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
+::-webkit-scrollbar-track { background: #f1f5f9; }
+::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 2px; }
+::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
 
 /* Responsive */
 @media (max-width: 1024px) {

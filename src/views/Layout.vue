@@ -191,14 +191,6 @@
             <h3 class="menu-section-title">护理管理</h3>
             <div 
               class="menu-item" 
-              :class="{ active: $route.path.includes('/nursing/levels') }"
-              @click="navigateTo('/nursing/levels')"
-            >
-              <el-icon><Document /></el-icon>
-              <span>护理级别管理</span>
-            </div>
-            <div 
-              class="menu-item" 
               :class="{ active: $route.path.includes('/nursing/contents') }"
               @click="navigateTo('/nursing/contents')"
             >

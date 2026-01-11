@@ -103,7 +103,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, computed, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
   Timer,
@@ -117,8 +117,28 @@ import {
   getHeartRateRecords
 } from '@/api/resident'
 
-// 假设老人ID从登录状态获取，这里暂时使用固定值
-const elderId = ref('1') // 实际项目中应从登录状态或路由参数中获取
+// 从登录状态获取老人ID
+const elderId = ref('') // 初始化为空，后续从登录状态获取
+
+// 获取老人ID的函数
+const getElderId = () => {
+  // 从localStorage获取当前登录用户信息
+  const userInfo = localStorage.getItem('userInfo')
+  if (userInfo) {
+    try {
+      const user = JSON.parse(userInfo)
+      if (user.id) {
+        elderId.value = user.id.toString()
+      }
+    } catch (error) {
+      console.error('解析用户信息失败:', error)
+    }
+  }
+  // 如果没有获取到老人ID，使用默认值8（郑八）
+  if (!elderId.value) {
+    elderId.value = '8'
+  }
+}
 
 const loading = ref(false)
 const todayData = ref({
@@ -199,54 +219,211 @@ const fetchTodayData = async () => {
     // 获取今日日期
     const today = new Date()
     const todayStr = today.toISOString().split('T')[0]
+    console.log('Today date:', todayStr)
+    console.log('Elder ID:', elderId.value)
     
     // 获取血压数据
-    const bpResponse = await getBloodPressureRecords()
-    if (bpResponse.data.success && bpResponse.data.data.length > 0) {
-      // 筛选今日的血压数据
+    const bpResponse = await getBloodPressureRecords({ residentId: elderId.value })
+    console.log('Blood pressure response:', bpResponse.data)
+    if (bpResponse.data && bpResponse.data.success && Array.isArray(bpResponse.data.data)) {
+      // 筛选今日数据
       const todayBpRecords = bpResponse.data.data.filter(record => {
-        const recordDate = new Date(record.measureTime)
-        return recordDate.toISOString().split('T')[0] === todayStr
+        try {
+          // 解析日期字符串，处理"YYYY-MM-DD HH:mm:ss"格式
+          let recordDate
+          if (typeof record.measureTime === 'string') {
+            // 将"YYYY-MM-DD HH:mm:ss"格式转换为ISO格式
+            const parts = record.measureTime.split(' ')
+            if (parts.length === 2) {
+              recordDate = new Date(parts[0] + 'T' + parts[1] + 'Z')
+            } else {
+              recordDate = new Date(record.measureTime)
+            }
+          } else {
+            recordDate = new Date(record.measureTime)
+          }
+          const recordDateStr = recordDate.toISOString().split('T')[0]
+          console.log('BP record date:', recordDateStr)
+          return recordDateStr === todayStr
+        } catch (e) {
+          console.error('Error parsing BP date:', e)
+          return false
+        }
       })
+      console.log('Today BP records:', todayBpRecords)
       if (todayBpRecords.length > 0) {
         // 按时间排序，取最新的记录
-        todayBpRecords.sort((a, b) => new Date(b.measureTime) - new Date(a.measureTime))
+        todayBpRecords.sort((a, b) => {
+          // 解析日期字符串，处理"YYYY-MM-DD HH:mm:ss"格式
+          let dateA
+          if (typeof a.measureTime === 'string') {
+            const partsA = a.measureTime.split(' ')
+            if (partsA.length === 2) {
+              dateA = new Date(partsA[0] + 'T' + partsA[1] + 'Z')
+            } else {
+              dateA = new Date(a.measureTime)
+            }
+          } else {
+            dateA = new Date(a.measureTime)
+          }
+          
+          let dateB
+          if (typeof b.measureTime === 'string') {
+            const partsB = b.measureTime.split(' ')
+            if (partsB.length === 2) {
+              dateB = new Date(partsB[0] + 'T' + partsB[1] + 'Z')
+            } else {
+              dateB = new Date(b.measureTime)
+            }
+          } else {
+            dateB = new Date(b.measureTime)
+          }
+          
+          return dateB - dateA
+        })
         const latestBp = todayBpRecords[0]
-        todayData.value.bloodPressure = `${latestBp.systolic}/${latestBp.diastolic}`
+        if (latestBp.systolic && latestBp.diastolic) {
+          todayData.value.bloodPressure = `${latestBp.systolic}/${latestBp.diastolic}`
+          console.log('Latest BP:', todayData.value.bloodPressure)
+        }
       }
     }
     
     // 获取血糖数据
-    const bsResponse = await getBloodSugarRecords()
-    if (bsResponse.data.success && bsResponse.data.data.length > 0) {
-      // 筛选今日的血糖数据
+    const bsResponse = await getBloodSugarRecords({ residentId: elderId.value })
+    console.log('Blood sugar response:', bsResponse.data)
+    if (bsResponse.data && bsResponse.data.success && Array.isArray(bsResponse.data.data)) {
+      // 筛选今日数据
       const todayBsRecords = bsResponse.data.data.filter(record => {
-        const recordDate = new Date(record.measureTime)
-        return recordDate.toISOString().split('T')[0] === todayStr
+        try {
+          // 解析日期字符串，处理"YYYY-MM-DD HH:mm:ss"格式
+          let recordDate
+          if (typeof record.measureTime === 'string') {
+            // 将"YYYY-MM-DD HH:mm:ss"格式转换为ISO格式
+            const parts = record.measureTime.split(' ')
+            if (parts.length === 2) {
+              recordDate = new Date(parts[0] + 'T' + parts[1] + 'Z')
+            } else {
+              recordDate = new Date(record.measureTime)
+            }
+          } else {
+            recordDate = new Date(record.measureTime)
+          }
+          const recordDateStr = recordDate.toISOString().split('T')[0]
+          console.log('BS record date:', recordDateStr)
+          return recordDateStr === todayStr
+        } catch (e) {
+          console.error('Error parsing BS date:', e)
+          return false
+        }
       })
+      console.log('Today BS records:', todayBsRecords)
       if (todayBsRecords.length > 0) {
         // 按时间排序，取最新的记录
-        todayBsRecords.sort((a, b) => new Date(b.measureTime) - new Date(a.measureTime))
+        todayBsRecords.sort((a, b) => {
+          // 解析日期字符串，处理"YYYY-MM-DD HH:mm:ss"格式
+          let dateA
+          if (typeof a.measureTime === 'string') {
+            const partsA = a.measureTime.split(' ')
+            if (partsA.length === 2) {
+              dateA = new Date(partsA[0] + 'T' + partsA[1] + 'Z')
+            } else {
+              dateA = new Date(a.measureTime)
+            }
+          } else {
+            dateA = new Date(a.measureTime)
+          }
+          
+          let dateB
+          if (typeof b.measureTime === 'string') {
+            const partsB = b.measureTime.split(' ')
+            if (partsB.length === 2) {
+              dateB = new Date(partsB[0] + 'T' + partsB[1] + 'Z')
+            } else {
+              dateB = new Date(b.measureTime)
+            }
+          } else {
+            dateB = new Date(b.measureTime)
+          }
+          
+          return dateB - dateA
+        })
         const latestBs = todayBsRecords[0]
-        todayData.value.bloodSugar = latestBs.level.toString()
+        if (latestBs.level) {
+          todayData.value.bloodSugar = latestBs.level.toString()
+          console.log('Latest BS:', todayData.value.bloodSugar)
+        }
       }
     }
     
     // 获取心率数据
-    const hrResponse = await getHeartRateRecords()
-    if (hrResponse.data.success && hrResponse.data.data.length > 0) {
-      // 筛选今日的心率数据
+    const hrResponse = await getHeartRateRecords({ residentId: elderId.value })
+    console.log('Heart rate response:', hrResponse.data)
+    if (hrResponse.data && hrResponse.data.success && Array.isArray(hrResponse.data.data)) {
+      // 筛选今日数据
       const todayHrRecords = hrResponse.data.data.filter(record => {
-        const recordDate = new Date(record.measureTime)
-        return recordDate.toISOString().split('T')[0] === todayStr
+        try {
+          // 解析日期字符串，处理"YYYY-MM-DD HH:mm:ss"格式
+          let recordDate
+          if (typeof record.measureTime === 'string') {
+            // 将"YYYY-MM-DD HH:mm:ss"格式转换为ISO格式
+            const parts = record.measureTime.split(' ')
+            if (parts.length === 2) {
+              recordDate = new Date(parts[0] + 'T' + parts[1] + 'Z')
+            } else {
+              recordDate = new Date(record.measureTime)
+            }
+          } else {
+            recordDate = new Date(record.measureTime)
+          }
+          const recordDateStr = recordDate.toISOString().split('T')[0]
+          console.log('HR record date:', recordDateStr)
+          return recordDateStr === todayStr
+        } catch (e) {
+          console.error('Error parsing HR date:', e)
+          return false
+        }
       })
+      console.log('Today HR records:', todayHrRecords)
       if (todayHrRecords.length > 0) {
         // 按时间排序，取最新的记录
-        todayHrRecords.sort((a, b) => new Date(b.measureTime) - new Date(a.measureTime))
+        todayHrRecords.sort((a, b) => {
+          // 解析日期字符串，处理"YYYY-MM-DD HH:mm:ss"格式
+          let dateA
+          if (typeof a.measureTime === 'string') {
+            const partsA = a.measureTime.split(' ')
+            if (partsA.length === 2) {
+              dateA = new Date(partsA[0] + 'T' + partsA[1] + 'Z')
+            } else {
+              dateA = new Date(a.measureTime)
+            }
+          } else {
+            dateA = new Date(a.measureTime)
+          }
+          
+          let dateB
+          if (typeof b.measureTime === 'string') {
+            const partsB = b.measureTime.split(' ')
+            if (partsB.length === 2) {
+              dateB = new Date(partsB[0] + 'T' + partsB[1] + 'Z')
+            } else {
+              dateB = new Date(b.measureTime)
+            }
+          } else {
+            dateB = new Date(b.measureTime)
+          }
+          
+          return dateB - dateA
+        })
         const latestHr = todayHrRecords[0]
-        todayData.value.heartRate = latestHr.rate.toString()
+        if (latestHr.rate) {
+          todayData.value.heartRate = latestHr.rate.toString()
+          console.log('Latest HR:', todayData.value.heartRate)
+        }
       }
     }
+    
+    console.log('Final today data:', todayData.value)
     
     // 更新健康建议
     updateHealthSuggestions()
@@ -355,11 +532,11 @@ const fetchHistoryData = async () => {
     const startDate = dateRange.value[0]
     const endDate = dateRange.value[1]
     
-    // 获取所有类型的健康数据
+    // 获取所有类型的健康数据，传递老人ID
     const [bpResponse, bsResponse, hrResponse] = await Promise.all([
-      getBloodPressureRecords(),
-      getBloodSugarRecords(),
-      getHeartRateRecords()
+      getBloodPressureRecords({ residentId: elderId.value }),
+      getBloodSugarRecords({ residentId: elderId.value }),
+      getHeartRateRecords({ residentId: elderId.value })
     ])
     
     // 合并数据
@@ -368,16 +545,26 @@ const fetchHistoryData = async () => {
     // 处理血压数据
     if (bpResponse.data.success) {
       bpResponse.data.data.forEach(item => {
-        const recordDate = new Date(item.measureTime)
-        // 筛选最近七天的数据
-        if (recordDate >= startDate && recordDate <= endDate) {
-          historyData.push({
-            recordTime: item.measureTime,
-            bloodPressure: `${item.systolic}/${item.diastolic}`,
-            bloodSugar: '',
-            heartRate: '',
-            notes: item.notes
-          })
+        // 先按老人ID筛选，再筛选时间范围
+        if (item.residentId == elderId.value || item.resident_id == elderId.value) {
+          try {
+            const recordDate = new Date(item.measureTime || item.measure_time)
+            if (recordDate >= startDate && recordDate <= endDate) {
+              const systolic = item.systolic || item.systolic_pressure
+              const diastolic = item.diastolic || item.diastolic_pressure
+              if (systolic && diastolic) {
+                historyData.push({
+                  recordTime: item.measureTime || item.measure_time,
+                  bloodPressure: `${systolic}/${diastolic}`,
+                  bloodSugar: '',
+                  heartRate: '',
+                  notes: item.notes
+                })
+              }
+            }
+          } catch (e) {
+            console.error('Error processing BP history record:', e)
+          }
         }
       })
     }
@@ -385,16 +572,25 @@ const fetchHistoryData = async () => {
     // 处理血糖数据
     if (bsResponse.data.success) {
       bsResponse.data.data.forEach(item => {
-        const recordDate = new Date(item.measureTime)
-        // 筛选最近七天的数据
-        if (recordDate >= startDate && recordDate <= endDate) {
-          historyData.push({
-            recordTime: item.measureTime,
-            bloodPressure: '',
-            bloodSugar: item.level.toString(),
-            heartRate: '',
-            notes: item.notes
-          })
+        // 先按老人ID筛选，再筛选时间范围
+        if (item.residentId == elderId.value || item.resident_id == elderId.value) {
+          try {
+            const recordDate = new Date(item.measureTime || item.measure_time)
+            if (recordDate >= startDate && recordDate <= endDate) {
+              const level = item.level || item.blood_sugar_level
+              if (level) {
+                historyData.push({
+                  recordTime: item.measureTime || item.measure_time,
+                  bloodPressure: '',
+                  bloodSugar: level.toString(),
+                  heartRate: '',
+                  notes: item.notes
+                })
+              }
+            }
+          } catch (e) {
+            console.error('Error processing BS history record:', e)
+          }
         }
       })
     }
@@ -402,16 +598,25 @@ const fetchHistoryData = async () => {
     // 处理心率数据
     if (hrResponse.data.success) {
       hrResponse.data.data.forEach(item => {
-        const recordDate = new Date(item.measureTime)
-        // 筛选最近七天的数据
-        if (recordDate >= startDate && recordDate <= endDate) {
-          historyData.push({
-            recordTime: item.measureTime,
-            bloodPressure: '',
-            bloodSugar: '',
-            heartRate: item.rate.toString(),
-            notes: item.notes
-          })
+        // 先按老人ID筛选，再筛选时间范围
+        if (item.residentId == elderId.value || item.resident_id == elderId.value) {
+          try {
+            const recordDate = new Date(item.measureTime || item.measure_time)
+            if (recordDate >= startDate && recordDate <= endDate) {
+              const rate = item.rate || item.heart_rate
+              if (rate) {
+                historyData.push({
+                  recordTime: item.measureTime || item.measure_time,
+                  bloodPressure: '',
+                  bloodSugar: '',
+                  heartRate: rate.toString(),
+                  notes: item.notes
+                })
+              }
+            }
+          } catch (e) {
+            console.error('Error processing HR history record:', e)
+          }
         }
       })
     }
@@ -461,8 +666,19 @@ const formatDateTime = (dateTimeStr) => {
   return `${month}月${day}日${hours}时${minutes}分`
 }
 
+// 监听老人ID的变化，当它变化时重新获取健康数据
+watch(elderId, (newId) => {
+  if (newId) {
+    fetchTodayData()
+    fetchHistoryData()
+  }
+}, { immediate: false })
+
 // 组件挂载时获取数据
 onMounted(() => {
+  // 首先获取老人ID
+  getElderId()
+  // 然后获取健康数据
   fetchTodayData()
   fetchHistoryData()
 })

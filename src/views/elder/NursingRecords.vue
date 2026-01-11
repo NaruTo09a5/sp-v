@@ -5,91 +5,6 @@
       <p>查看您的护理服务执行记录</p>
     </div>
     
-    <!-- 筛选条件 -->
-    <div class="filter-section">
-      <el-card class="filter-card">
-        <template #header>
-          <div class="card-header">
-            <el-icon><Filter /></el-icon>
-            <span>筛选条件</span>
-          </div>
-        </template>
-        <div class="filter-content">
-          <div class="filter-row">
-            <el-form :inline="true" :model="filterForm" class="filter-form">
-              <el-form-item label="时间范围">
-                <el-date-picker
-                  v-model="filterForm.dateRange"
-                  type="daterange"
-                  range-separator="至"
-                  start-placeholder="开始日期"
-                  end-placeholder="结束日期"
-                  style="width: 240px"
-                />
-              </el-form-item>
-              <el-form-item label="护理类型">
-                <el-select v-model="filterForm.nursingType" placeholder="选择护理类型" style="width: 150px">
-                  <el-option label="全部" value="" />
-                  <el-option label="生活护理" value="LIFE" />
-                  <el-option label="医疗护理" value="MEDICAL" />
-                  <el-option label="康复护理" value="REHAB" />
-                  <el-option label="心理护理" value="PSYCHO" />
-                </el-select>
-              </el-form-item>
-              <el-form-item label="护理状态">
-                <el-select v-model="filterForm.status" placeholder="选择护理状态" style="width: 150px">
-                  <el-option label="全部" value="" />
-                  <el-option label="已完成" value="COMPLETED" />
-                  <el-option label="待执行" value="PENDING" />
-                  <el-option label="已取消" value="CANCELLED" />
-                </el-select>
-              </el-form-item>
-              <el-form-item>
-                <el-button type="primary" @click="handleFilter">
-                  <el-icon><Search /></el-icon>
-                  查询
-                </el-button>
-                <el-button @click="resetFilter">
-                  <el-icon><Refresh /></el-icon>
-                  重置
-                </el-button>
-              </el-form-item>
-            </el-form>
-          </div>
-        </div>
-      </el-card>
-    </div>
-    
-    <!-- 统计信息 -->
-    <div class="stats-section">
-      <el-card class="stats-card">
-        <template #header>
-          <div class="card-header">
-            <el-icon><DataAnalysis /></el-icon>
-            <span>护理统计</span>
-          </div>
-        </template>
-        <div class="stats-grid">
-          <div class="stat-item">
-            <div class="stat-value">{{ totalRecords }}</div>
-            <div class="stat-label">总护理次数</div>
-          </div>
-          <div class="stat-item">
-            <div class="stat-value">{{ completedRecords }}</div>
-            <div class="stat-label">已完成护理</div>
-          </div>
-          <div class="stat-item">
-            <div class="stat-value">{{ pendingRecords }}</div>
-            <div class="stat-label">待执行护理</div>
-          </div>
-          <div class="stat-item">
-            <div class="stat-value">{{ averageDuration }}</div>
-            <div class="stat-label">平均时长(分钟)</div>
-          </div>
-        </div>
-      </el-card>
-    </div>
-    
     <!-- 护理记录列表 -->
     <div class="records-section">
       <el-card class="records-card">
@@ -101,14 +16,14 @@
         </template>
         <div class="records-table">
           <el-table
-            :data="filteredRecords"
+            :data="nursingRecords"
             style="width: 100%"
             @row-click="viewRecordDetails"
           >
-            <el-table-column prop="recordTime" label="护理时间" width="180" />
-            <el-table-column prop="contentName" label="护理内容" min-width="150" />
-            <el-table-column prop="nurseName" label="护理人员" width="120" />
-            <el-table-column prop="duration" label="实际时长(分钟)" width="120" />
+            <el-table-column prop="recordTime" label="护理时间" width="180"></el-table-column>
+            <el-table-column prop="contentName" label="护理内容" min-width="150"></el-table-column>
+            <el-table-column prop="nurseName" label="护理人员" width="120"></el-table-column>
+
             <el-table-column label="护理状态" width="100">
               <template #default="scope">
                 <el-tag :type="getTagType(scope.row.status)">
@@ -135,7 +50,7 @@
             :total="total"
             @size-change="handleSizeChange"
             @current-change="handleCurrentChange"
-          />
+          ></el-pagination>
         </div>
       </el-card>
     </div>
@@ -143,8 +58,7 @@
     <!-- 护理记录详情 -->
     <el-dialog
       v-model="dialogVisible"
-      :title="selectedRecord ? '护理记录详情' : '护理记录'
-"
+      :title="selectedRecord ? '护理记录详情' : '护理记录'"
       width="70%"
     >
       <div v-if="selectedRecord" class="record-details">
@@ -173,10 +87,7 @@
               <span class="detail-label">预计时长：</span>
               <span class="detail-value">{{ selectedRecord.estimatedDuration }} 分钟</span>
             </div>
-            <div class="detail-item">
-              <span class="detail-label">实际时长：</span>
-              <span class="detail-value">{{ selectedRecord.duration }} 分钟</span>
-            </div>
+            
           </div>
         </div>
         
@@ -207,7 +118,7 @@
             <div class="rating-header">
               <span class="rating-title">服务满意度</span>
               <div class="rating-stars">
-                <el-rate v-model="selectedRecord.serviceRating" disabled show-score text-color="#ff9900" />
+                <el-rate v-model="selectedRecord.serviceRating" disabled show-score text-color="#ff9900"></el-rate>
               </div>
             </div>
             <div class="rating-content" v-if="selectedRecord.serviceComment">
@@ -224,25 +135,15 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
-  Filter,
-  DataAnalysis,
   Document,
-  Search,
-  Refresh,
   View
 } from '@element-plus/icons-vue'
 
 // 导入护理记录相关API
 import { getNursingRecords, getNursingRecordDetail } from '@/api/nursing'
-
-const filterForm = ref({
-  dateRange: null,
-  nursingType: '',
-  status: ''
-})
 
 const currentPage = ref(1)
 const pageSize = ref(10)
@@ -250,70 +151,50 @@ const dialogVisible = ref(false)
 const selectedRecord = ref(null)
 const nursingRecords = ref([])
 const loading = ref(false)
-
-const totalRecords = computed(() => nursingRecords.value.length)
-const completedRecords = computed(() => nursingRecords.value.filter(record => record.status === 'COMPLETED').length)
-const pendingRecords = computed(() => nursingRecords.value.filter(record => record.status === 'PENDING').length)
-const averageDuration = computed(() => {
-  const completed = nursingRecords.value.filter(record => record.status === 'COMPLETED')
-  if (completed.length === 0) return 0
-  const total = completed.reduce((sum, record) => sum + record.duration, 0)
-  return Math.round(total / completed.length)
-})
-
-const filteredRecords = computed(() => {
-  let filtered = nursingRecords.value
-  
-  // 这里可以根据筛选条件进行过滤
-  // 暂时返回所有记录
-  
-  return filtered
-})
-
-const total = computed(() => filteredRecords.value.length)
+const total = ref(0)
 
 // 获取护理记录列表
 const fetchNursingRecords = async () => {
   loading.value = true
   try {
+    // 从localStorage获取老人信息
+    let residentId = localStorage.getItem('residentId') || localStorage.getItem('userId') || ''
+    
+    console.log('获取到的用户ID:', residentId)
+    
+    // 如果没有获取到老人ID，提示用户登录
+    if (!residentId) {
+      ElMessage.error('请先登录以获取个人护理记录')
+      return
+    }
+    
     const params = {
       page: currentPage.value,
-      pageSize: pageSize.value
-    }
-    
-    // 添加筛选条件
-    if (filterForm.value.dateRange) {
-      params.startDate = filterForm.value.dateRange[0]
-      params.endDate = filterForm.value.dateRange[1]
-    }
-    
-    if (filterForm.value.nursingType) {
-      params.nursingType = filterForm.value.nursingType
-    }
-    
-    if (filterForm.value.status) {
-      params.status = filterForm.value.status
+      pageSize: pageSize.value,
+      residentId: residentId
     }
     
     const response = await getNursingRecords(params)
     if (response.data && response.data.success) {
       // 处理后端返回的数据，确保格式正确
       const records = response.data.data.list || []
+      
+      // 转换格式，不需要再过滤，因为后端已经根据residentId返回了当前老人的记录
       nursingRecords.value = records.map(record => ({
         id: record.id,
-        contentName: record.contentName || record.content_name,
-        recordTime: record.recordTime || record.record_time,
-        nurseName: record.nurseName || record.nurse_name,
-        estimatedDuration: record.estimatedDuration || record.estimated_duration,
-        duration: record.duration,
-        status: record.status,
-        description: record.description,
-        notes: record.notes,
-        nurseEvaluation: record.nurseEvaluation || record.nurse_evaluation,
-        evaluationDate: record.evaluationDate || record.evaluation_date,
-        serviceRating: record.serviceRating || record.service_rating,
-        serviceComment: record.serviceComment || record.service_comment
+        contentName: record.nursingContent,
+        recordTime: new Date(record.executeTime).toISOString().split('T')[0], // 只显示日期，不显示时间
+        nurseName: record.executor,
+        estimatedDuration: 0,
+        status: record.completed === 1 ? 'COMPLETED' : 'PENDING',
+        description: record.remark || '',
+        notes: '',
+        nurseEvaluation: '',
+        evaluationDate: '',
+        serviceRating: 0,
+        serviceComment: ''
       }))
+      total.value = records.length
     } else {
       ElMessage.error('获取护理记录失败')
     }
@@ -323,21 +204,6 @@ const fetchNursingRecords = async () => {
   } finally {
     loading.value = false
   }
-}
-
-const handleFilter = () => {
-  currentPage.value = 1
-  fetchNursingRecords()
-}
-
-const resetFilter = () => {
-  filterForm.value = {
-    dateRange: null,
-    nursingType: '',
-    status: ''
-  }
-  currentPage.value = 1
-  fetchNursingRecords()
 }
 
 const handleSizeChange = (size) => {
@@ -358,18 +224,17 @@ const viewRecordDetails = async (record) => {
       const recordData = response.data.data
       selectedRecord.value = {
         id: recordData.id,
-        contentName: recordData.contentName || recordData.content_name,
-        recordTime: recordData.recordTime || recordData.record_time,
-        nurseName: recordData.nurseName || recordData.nurse_name,
-        estimatedDuration: recordData.estimatedDuration || recordData.estimated_duration,
-        duration: recordData.duration,
-        status: recordData.status,
-        description: recordData.description,
-        notes: recordData.notes,
-        nurseEvaluation: recordData.nurseEvaluation || recordData.nurse_evaluation,
-        evaluationDate: recordData.evaluationDate || recordData.evaluation_date,
-        serviceRating: recordData.serviceRating || recordData.service_rating,
-        serviceComment: recordData.serviceComment || recordData.service_comment
+        contentName: recordData.nursingContent,
+        recordTime: new Date(recordData.executeTime).toISOString().split('T')[0], // 只显示日期，不显示时间
+        nurseName: recordData.executor,
+        estimatedDuration: 0,
+        status: recordData.completed === 1 ? 'COMPLETED' : 'PENDING',
+        description: recordData.remark || '',
+        notes: '',
+        nurseEvaluation: '',
+        evaluationDate: '',
+        serviceRating: 0,
+        serviceComment: ''
       }
       dialogVisible.value = true
     } else {
@@ -435,11 +300,11 @@ onMounted(() => {
   margin: 0;
 }
 
-.filter-section {
+.records-section {
   margin-bottom: 30px;
 }
 
-.filter-card {
+.records-card {
   border-radius: var(--border-radius);
   box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.05);
 }
@@ -450,55 +315,6 @@ onMounted(() => {
   gap: 8px;
   font-size: 16px;
   font-weight: 500;
-}
-
-.filter-form {
-  width: 100%;
-}
-
-.stats-section {
-  margin-bottom: 30px;
-}
-
-.stats-card {
-  border-radius: var(--border-radius);
-  box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.05);
-}
-
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 20px;
-  margin-top: 20px;
-}
-
-.stat-item {
-  text-align: center;
-  padding: 20px;
-  background-color: var(--bg-primary);
-  border-radius: var(--border-radius);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
-}
-
-.stat-value {
-  font-size: 32px;
-  font-weight: 600;
-  color: var(--primary-color);
-  margin-bottom: 8px;
-}
-
-.stat-label {
-  font-size: 14px;
-  color: var(--text-secondary);
-}
-
-.records-section {
-  margin-bottom: 30px;
-}
-
-.records-card {
-  border-radius: var(--border-radius);
-  box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.05);
 }
 
 .records-table {
@@ -650,19 +466,6 @@ onMounted(() => {
   
   .page-header h2 {
     font-size: 20px;
-  }
-  
-  .filter-form {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  
-  .filter-form .el-form-item {
-    margin-bottom: 12px;
-  }
-  
-  .stats-grid {
-    grid-template-columns: repeat(2, 1fr);
   }
   
   .detail-grid {

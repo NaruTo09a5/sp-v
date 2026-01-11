@@ -1,41 +1,5 @@
 import request from '@/utils/request'
 
-// 护理级别管理相关API
-// 获取护理级别列表
-export const getNursingLevels = (params) => {
-  return request({
-    url: '/nursing/level/list',
-    method: 'get',
-    params
-  })
-}
-
-// 添加护理级别
-export const addNursingLevel = (data) => {
-  return request({
-    url: '/nursing/level/add',
-    method: 'post',
-    data
-  })
-}
-
-// 更新护理级别
-export const updateNursingLevel = (data) => {
-  return request({
-    url: '/nursing/level/update',
-    method: 'put',
-    data
-  })
-}
-
-// 删除护理级别
-export const deleteNursingLevel = (id) => {
-  return request({
-    url: `/nursing/level/delete/${id}`,
-    method: 'delete'
-  })
-}
-
 // 护理内容管理相关API
 
 // 获取护理内容列表
@@ -87,7 +51,7 @@ export const getNursingRecords = (params) => {
 // 添加护理记录
 export const addNursingRecord = (data) => {
   return request({
-    url: '/nursing/record/add',
+    url: '/nursing/record',
     method: 'post',
     data
   })
@@ -114,7 +78,7 @@ export const deleteNursingRecord = (id) => {
 // 获取护理记录详情
 export const getNursingRecordDetail = (id) => {
   return request({
-    url: `/nursing/record/detail/${id}`,
+    url: `/nursing/record/${id}`,
     method: 'get'
   })
 }

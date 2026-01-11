@@ -68,7 +68,7 @@
             
             <div class="form-footer-links" style="justify-content: center;">
                 <span style="color: #999; margin-right: 5px;">已有账号？</span>
-                <el-link type="primary" :underline="false" @click="goToLogin">直接登录</el-link>
+                <el-link type="primary" underline="never" @click="goToLogin">直接登录</el-link>
             </div>
           </el-form>
         </div>
@@ -114,6 +114,21 @@ const validatePass2 = (rule, value, callback) => {
   }
 }
 
+// 校验密码强度，使其与后端保持一致
+const validatePassword = (rule, value, callback) => {
+  if (value === '') {
+    callback(new Error('请输入密码'))
+  } else if (value.length < 8) { // 后端要求至少8位
+    callback(new Error('密码长度不能少于8位'))
+  } else if (!/[a-zA-Z]/.test(value)) {
+    callback(new Error('密码必须包含字母'))
+  } else if (!/[0-9]/.test(value)) {
+    callback(new Error('密码必须包含数字'))
+  } else {
+    callback()
+  }
+}
+
 const rules = {
   name: [
     { required: true, message: '请输入老人姓名', trigger: 'blur' },
@@ -124,8 +139,7 @@ const rules = {
     { pattern: /^1[3-9]\d{9}$/, message: '请输入正确的手机号格式', trigger: 'blur' }
   ],
   password: [
-    { required: true, message: '请输入密码', trigger: 'blur' },
-    { min: 6, message: '密码长度不能少于6位', trigger: 'blur' }
+    { validator: validatePassword, trigger: 'blur' }
   ],
   confirmPassword: [
     { validator: validatePass2, trigger: 'blur' }
@@ -137,26 +151,40 @@ const handleRegister = () => {
     if (valid) {
       loading.value = true
       
-      // 构造发送给后端的数据（包含老人姓名）
+      // 构造发送给后端的数据
       const dataToSend = {
           name: registerForm.name,
           username: registerForm.username,
-          password: registerForm.password,
-          role: 'elder' // 默认为家属/老人端注册，如果后端自动判定可不传
+          password: registerForm.password
       }
 
-      // 假设后端注册接口为 /auth/register
+      console.log('发送注册请求:', dataToSend)
+      
+      // 发送注册请求
       request.post('/auth/register', dataToSend).then(res => {
+        console.log('注册响应:', res)
         if (res.data && res.data.success) {
           ElMessage.success('注册成功，请登录')
           // 注册成功后跳转回登录页
           router.push('/login')
         } else {
-          ElMessage.error(res.msg || '注册失败')
+          // 修正错误信息获取方式
+          console.log('注册失败原因:', res.data)
+          ElMessage.error(res.data?.msg || res.data?.message || '注册失败')
         }
       }).catch(err => {
-         console.error(err)
-         ElMessage.error(err.response?.data?.msg || '注册服务异常')
+        console.error('注册失败:', err)
+        console.error('错误响应:', err.response)
+        // 修正错误信息获取方式
+        let errorMsg = '注册服务异常'
+        if (err.response?.data?.msg) {
+          errorMsg = err.response.data.msg
+        } else if (err.response?.data?.message) {
+          errorMsg = err.response.data.message
+        } else if (err.message) {
+          errorMsg = err.message
+        }
+        ElMessage.error(errorMsg)
       }).finally(() => {
         loading.value = false
       })

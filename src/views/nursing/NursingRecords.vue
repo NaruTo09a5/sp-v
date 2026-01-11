@@ -58,7 +58,11 @@
               element-loading-background="rgba(255, 255, 255, 0.8)"
               empty-text="暂无护理记录数据"
             >
-              <el-table-column prop="id" label="ID" width="80" align="center" />
+              <el-table-column label="ID" width="80" align="center">
+              <template #default="scope">
+                {{ scope.$index + 1 }}
+              </template>
+            </el-table-column>
               <el-table-column prop="residentName" label="老人姓名" width="150" sortable />
               <el-table-column prop="nursingContent" label="护理内容" width="200" />
               <el-table-column prop="executor" label="执行人" width="120" align="center" />
@@ -291,6 +295,18 @@ const fetchNursingRecords = async () => {
           // 确保 evaluation 是数字 (防止评分组件报错)
           evaluation: Number(record.evaluation || 0)
         }))
+        
+        // 排序：未完成的在前，已完成的在后
+        nursingRecordsList.value.sort((a, b) => {
+          if (a.completed === '0' && b.completed === '1') {
+            return -1
+          } else if (a.completed === '1' && b.completed === '0') {
+            return 1
+          } else {
+            // 状态相同的按创建时间倒序排序
+            return new Date(b.createTime) - new Date(a.createTime)
+          }
+        })
         
         total.value = data.data.total || 0
       } else {

@@ -49,7 +49,7 @@
             </el-button>
             
             <div class="form-footer-links">
-                <el-link type="primary" :underline="false" @click="goToRegister">注册家属账号</el-link>
+                <el-link type="primary" underline="never" @click="goToRegister">注册家属账号</el-link>
             </div>
           </el-form>
         </div>
@@ -117,6 +117,23 @@ const handleLogin = () => {
           localStorage.setItem('role', res.data.data.role || 'admin')
           localStorage.setItem('userType', res.data.data.role || 'admin')
           localStorage.setItem('userId', res.data.data.id || '')
+          
+          // 对于老人角色，根据手机号查询对应的老人信息，获取正确的resident_id
+          if (res.data.data.role === 'elder') {
+            // 调用后端API根据手机号查询老人信息
+            request.get('/resident/info', {
+              params: { phone: res.data.data.username }
+            }).then(residentResponse => {
+              if (residentResponse.data && residentResponse.data.success) {
+                const residentInfo = residentResponse.data.data;
+                localStorage.setItem('residentId', residentInfo.id || '')
+                localStorage.setItem('residentName', residentInfo.name || '')
+                console.log('获取到的老人信息:', residentInfo)
+              }
+            }).catch(error => {
+              console.error('获取老人信息失败:', error)
+            });
+          }
 
           // 核心逻辑：根据角色跳转
           const role = res.data.data.role || 'admin'

@@ -1,47 +1,22 @@
 <template>
   <div class="elder-service-packages">
     
-    <!-- 服务套餐分类 -->
-    <div class="packages-categories-section">
-      <el-card class="categories-card">
-        <template #header>
-          <div class="card-header">
-            <el-icon><Menu /></el-icon>
-            <span>服务分类</span>
-          </div>
-        </template>
-        <div class="categories-list">
-          <el-button
-            v-for="category in serviceCategories"
-            :key="category.id"
-            :type="activeCategoryId === category.id ? 'primary' : 'default'"
-            @click="selectCategory(category.id)"
-            class="category-button"
-          >
-            <el-icon :size="20">
-              <component :is="category.icon" />
-            </el-icon>
-            <span>{{ category.name }}</span>
-          </el-button>
-        </div>
-      </el-card>
-    </div>
-    
     <!-- 服务套餐列表 -->
-    <div class="packages-section">
+    <div class="service-packages-section">
       <el-card class="packages-card">
         <template #header>
           <div class="card-header">
-            <el-icon><ShoppingCart /></el-icon>
-            <span>{{ activeCategory?.name || '服务套餐' }}</span>
+            <el-icon><DataAnalysis /></el-icon>
+            <span>服务套餐列表</span>
           </div>
         </template>
         <div class="packages-list">
           <el-card
-            v-for="pkg in filteredPackages"
+            v-for="pkg in servicePackages"
             :key="pkg.id"
             class="package-item"
-            @click="viewPackageDetails(pkg)"
+            :class="{ active: selectedPackageId === pkg.id }"
+            @click="selectPackage(pkg.id)"
           >
             <div class="package-header">
               <div class="package-title">
@@ -49,7 +24,7 @@
                 <span class="package-code">{{ pkg.code }}</span>
               </div>
               <div class="package-price">
-                ¥{{ pkg.price }}/{{ pkg.unit }}
+                ¥{{ pkg.price }}/月
               </div>
             </div>
             <div class="package-description">
@@ -64,22 +39,12 @@
                 +{{ pkg.features.length - 3 }} 更多服务
               </div>
             </div>
-            <div class="package-info">
-              <div class="info-item">
-                <el-icon><Timer /></el-icon>
-                <span>服务时长：{{ pkg.duration }} {{ pkg.durationUnit }}</span>
-              </div>
-              <div class="info-item">
-                <el-icon><Star /></el-icon>
-                <span>满意度：{{ pkg.satisfactionRate }}%</span>
-              </div>
-            </div>
             <div class="package-actions">
-              <el-button type="primary" size="small" @click.stop="orderPackage(pkg)">
+              <el-button type="primary" size="small" @click.stop="orderService(pkg)">
                 <el-icon><ShoppingCart /></el-icon>
                 立即订购
               </el-button>
-              <el-button size="small" @click.stop="viewPackageDetails(pkg)">
+              <el-button size="small" @click.stop="viewDetails(pkg)">
                 <el-icon><View /></el-icon>
                 查看详情
               </el-button>
@@ -90,7 +55,7 @@
     </div>
     
     <!-- 服务套餐详情 -->
-    <div v-if="selectedPackage" class="package-detail-section">
+    <div v-if="selectedPackage" class="service-package-detail-section">
       <el-card class="detail-card">
         <template #header>
           <div class="card-header">
@@ -105,34 +70,18 @@
               <span class="detail-value">{{ selectedPackage.name }}</span>
             </div>
             <div class="detail-item">
-              <span class="detail-label">服务代码：</span>
+              <span class="detail-label">套餐代码：</span>
               <span class="detail-value">{{ selectedPackage.code }}</span>
             </div>
             <div class="detail-item">
-              <span class="detail-label">服务分类：</span>
-              <span class="detail-value">{{ getCategoryName(selectedPackage.categoryId) }}</span>
-            </div>
-            <div class="detail-item">
               <span class="detail-label">服务价格：</span>
-              <span class="detail-value price">{{ selectedPackage.price }} 元/{{ selectedPackage.unit }}</span>
-            </div>
-            <div class="detail-item">
-              <span class="detail-label">服务时长：</span>
-              <span class="detail-value">{{ selectedPackage.duration }} {{ selectedPackage.durationUnit }}</span>
+              <span class="detail-value price">{{ selectedPackage.price }} 元/月</span>
             </div>
             <div class="detail-item">
               <span class="detail-label">服务状态：</span>
               <span class="detail-value status" :class="selectedPackage.status === 'ACTIVE' ? 'status-active' : 'status-inactive'">
                 {{ selectedPackage.status === 'ACTIVE' ? '可用' : '不可用' }}
               </span>
-            </div>
-            <div class="detail-item">
-              <span class="detail-label">满意度：</span>
-              <span class="detail-value">{{ selectedPackage.satisfactionRate }}%</span>
-            </div>
-            <div class="detail-item">
-              <span class="detail-label">已售数量：</span>
-              <span class="detail-value">{{ selectedPackage.soldCount }} 份</span>
             </div>
           </div>
           
@@ -152,11 +101,11 @@
           </div>
           
           <div class="detail-actions">
-            <el-button type="primary" size="large" @click="orderPackage(selectedPackage)" v-if="selectedPackage.status === 'ACTIVE'">
+            <el-button type="primary" size="large" @click="orderService(selectedPackage)">
               <el-icon><ShoppingCart /></el-icon>
               立即订购此服务
             </el-button>
-            <el-button size="large" @click="closeDetails">
+            <el-button size="large" @click="closePackageDetails">
               <el-icon><Close /></el-icon>
               关闭详情
             </el-button>
@@ -182,7 +131,7 @@
           >
             <div class="service-header">
               <div class="service-info">
-                <h3>{{ service.packageName }}</h3>
+                <h3>{{ service.serviceName || '服务名称' }}</h3>
                 <span class="service-period">{{ service.startDate }} 至 {{ service.endDate }}</span>
               </div>
               <div class="service-status" :class="getServiceStatusClass(service.status)">
@@ -192,11 +141,11 @@
             <div class="service-details">
               <div class="detail-item">
                 <span class="detail-label">服务价格：</span>
-                <span class="detail-value">{{ service.price }} 元/{{ service.unit }}</span>
+                <span class="detail-value">{{ service.price }} 元/月</span>
               </div>
               <div class="detail-item">
                 <span class="detail-label">服务时长：</span>
-                <span class="detail-value">{{ service.duration }} {{ service.durationUnit }}</span>
+                <span class="detail-value">{{ service.duration }} 个月</span>
               </div>
               <div class="detail-item">
                 <span class="detail-label">订单号：</span>
@@ -216,15 +165,11 @@
                 <el-icon><Refresh /></el-icon>
                 续费
               </el-button>
-              <el-button size="small" type="info" @click="rateService(service)" v-if="service.status === 'COMPLETED' && !service.rated">
-                <el-icon><Star /></el-icon>
-                评价
-              </el-button>
             </div>
           </el-card>
         </div>
         <div v-else class="no-services">
-          <el-empty description="您还没有购买服务套餐" />
+          <el-empty description="您还没有购买服务" />
           <el-button type="primary" style="margin-top: 20px" @click="scrollToPackages">
             <el-icon><ShoppingCart /></el-icon>
             去购买服务
@@ -236,251 +181,153 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
-  Menu,
   ShoppingCart,
   View,
   Check,
-  Timer,
-  Star,
   Ticket,
   Refresh,
   Close,
-  House,
-  MedicineBox,
-  Operation,
-  ChatLineRound,
-  More
+  DataAnalysis
 } from '@element-plus/icons-vue'
 
-const activeCategoryId = ref(null)
+// 服务套餐相关状态
+const selectedPackageId = ref(null)
 const selectedPackage = ref(null)
+const servicePackages = ref([])
+const currentUser = ref(null)
+const myServices = ref([])
 
-const serviceCategories = ref([
-  { id: 1, name: '生活照料', icon: 'House' },
-  { id: 2, name: '医疗护理', icon: 'MedicineBox' },
-  { id: 3, name: '康复理疗', icon: 'Operation' },
-  { id: 4, name: '精神慰藉', icon: 'ChatLineRound' },
-  { id: 5, name: '其他服务', icon: 'More' }
-])
-
-const servicePackages = ref([
-  {
-    id: 1,
-    code: 'SP-001',
-    name: '基础生活照料套餐',
-    categoryId: 1,
-    price: 800,
-    unit: '月',
-    duration: 30,
-    durationUnit: '天',
-    status: 'ACTIVE',
-    description: '为老人提供基础的生活照料服务，包括日常起居、个人卫生、饮食协助等。',
-    features: [
-      '每日生活照料',
-      '个人卫生护理',
-      '饮食起居协助',
-      '室内活动陪伴',
-      '基础健康监测'
-    ],
-    satisfactionRate: 95,
-    soldCount: 128
-  },
-  {
-    id: 2,
-    code: 'SP-002',
-    name: '专业医疗护理套餐',
-    categoryId: 2,
-    price: 1500,
-    unit: '月',
-    duration: 30,
-    durationUnit: '天',
-    status: 'ACTIVE',
-    description: '为需要医疗护理的老人提供专业的医疗护理服务，包括药物管理、伤口护理等。',
-    features: [
-      '药物管理与提醒',
-      '伤口护理',
-      '专业健康监测',
-      '医疗协助服务',
-      '康复护理指导'
-    ],
-    satisfactionRate: 92,
-    soldCount: 86
-  },
-  {
-    id: 3,
-    code: 'SP-003',
-    name: '康复理疗套餐',
-    categoryId: 3,
-    price: 1200,
-    unit: '月',
-    duration: 30,
-    durationUnit: '天',
-    status: 'ACTIVE',
-    description: '为需要康复理疗的老人提供专业的康复训练和理疗服务，帮助恢复身体功能。',
-    features: [
-      '专业康复训练',
-      '肢体功能锻炼',
-      '关节活动训练',
-      '肌力恢复训练',
-      '康复设备使用指导'
-    ],
-    satisfactionRate: 90,
-    soldCount: 64
-  },
-  {
-    id: 4,
-    code: 'SP-004',
-    name: '精神慰藉套餐',
-    categoryId: 4,
-    price: 600,
-    unit: '月',
-    duration: 30,
-    durationUnit: '天',
-    status: 'ACTIVE',
-    description: '为老人提供精神慰藉和心理支持服务，包括聊天陪伴、心理疏导等。',
-    features: [
-      '聊天陪伴',
-      '心理疏导',
-      '情绪安抚',
-      '兴趣活动陪伴',
-      '家属沟通协调'
-    ],
-    satisfactionRate: 96,
-    soldCount: 72
-  },
-  {
-    id: 5,
-    code: 'SP-005',
-    name: '综合护理套餐',
-    categoryId: 5,
-    price: 2500,
-    unit: '月',
-    duration: 30,
-    durationUnit: '天',
-    status: 'ACTIVE',
-    description: '为老人提供全方位的综合护理服务，包括生活照料、医疗护理、康复理疗和精神慰藉。',
-    features: [
-      '基础生活照料套餐所有内容',
-      '专业医疗护理套餐所有内容',
-      '康复理疗套餐所有内容',
-      '精神慰藉套餐所有内容',
-      '24小时紧急呼叫服务'
-    ],
-    satisfactionRate: 98,
-    soldCount: 45
-  }
-])
-
-const myServices = ref([
-  {
-    id: 1,
-    packageName: '基础生活照料套餐',
-    startDate: '2024-01-01',
-    endDate: '2024-01-31',
-    price: 800,
-    unit: '月',
-    duration: 30,
-    durationUnit: '天',
-    status: 'ACTIVE',
-    orderNo: 'ORD-20240101-001',
-    purchaseDate: '2023-12-30',
-    rated: false
-  },
-  {
-    id: 2,
-    packageName: '精神慰藉套餐',
-    startDate: '2023-12-01',
-    endDate: '2023-12-31',
-    price: 600,
-    unit: '月',
-    duration: 30,
-    durationUnit: '天',
-    status: 'COMPLETED',
-    orderNo: 'ORD-20231201-001',
-    purchaseDate: '2023-11-28',
-    rated: false
-  }
-])
-
-const activeCategory = computed(() => {
-  return serviceCategories.value.find(category => category.id === activeCategoryId.value)
-})
-
-const filteredPackages = computed(() => {
-  if (!activeCategoryId.value) {
-    return servicePackages.value
-  }
-  return servicePackages.value.filter(pkg => pkg.categoryId === activeCategoryId.value)
-})
-
-const selectCategory = (categoryId) => {
-  activeCategoryId.value = categoryId
+// 服务套餐相关方法
+const selectPackage = (packageId) => {
+  selectedPackageId.value = packageId
+  selectedPackage.value = servicePackages.value.find(pkg => pkg.id === packageId)
 }
 
-const viewPackageDetails = (pkg) => {
+const viewDetails = (pkg) => {
+  selectedPackageId.value = pkg.id
   selectedPackage.value = pkg
   ElMessage.info('查看服务套餐详情')
 }
 
-const closeDetails = () => {
+const closePackageDetails = () => {
+  selectedPackageId.value = null
   selectedPackage.value = null
 }
 
-const orderPackage = (pkg) => {
-  ElMessageBox.confirm(
-    `确定要订购 ${pkg.name} 服务吗？价格为 ${pkg.price} 元/${pkg.unit}`,
-    '订购确认',
-    {
-      confirmButtonText: '确定',
-      cancelButtonText: '取消',
-      type: 'warning'
+const orderService = async (pkg) => {
+  try {
+    // 检查用户ID是否存在
+    if (!currentUser.value?.id) {
+      ElMessage.error('请先登录以订购服务')
+      return
     }
-  ).then(() => {
-    ElMessage.success('服务订购成功')
-    // 这里将来会调用API创建订单
-  }).catch(() => {
-    ElMessage.info('已取消订购')
-  })
-}
+    
+    await ElMessageBox.confirm(
+      `确定要订购 ${pkg.name} 服务吗？价格为 ${pkg.price} 元/月`,
+      '订购确认',
+      {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'warning'
+      }
+    )
 
-const getCategoryName = (categoryId) => {
-  const category = serviceCategories.value.find(cat => cat.id === categoryId)
-  return category?.name || '未知分类'
+    // 调用后端API创建服务购买记录
+    const response = await fetch('http://localhost:8990/api/service/purchase', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        residentId: currentUser.value.id,
+        residentName: currentUser.value.realName,
+        roomNumber: currentUser.value.roomNumber || '',
+        bedNumber: currentUser.value.bedNumber || '',
+        serviceId: pkg.id,
+        serviceName: pkg.name,
+        serviceLevel: pkg.level,
+        price: pkg.price
+      })
+    })
+
+    const data = await response.json()
+
+    if (data.success) {
+      ElMessage.success('服务订购成功')
+      // 重新获取服务购买记录
+      await fetchMyServices()
+    } else {
+      throw new Error(data.message || '服务订购失败')
+    }
+  } catch (error) {
+    console.error('服务订购失败:', error)
+    if (error.message !== '取消') {
+      ElMessage.error('服务订购失败')
+    } else {
+      ElMessage.info('已取消订购')
+    }
+  }
 }
 
 const viewServiceDetails = (service) => {
   ElMessage.info('查看服务详情')
 }
 
-const renewService = (service) => {
-  ElMessageBox.confirm(
-    `确定要续费 ${service.packageName} 服务吗？`,
-    '续费确认',
-    {
-      confirmButtonText: '确定',
-      cancelButtonText: '取消',
-      type: 'warning'
+const renewService = async (service) => {
+  try {
+    // 检查用户ID是否存在
+    if (!currentUser.value?.id) {
+      ElMessage.error('请先登录以续费服务')
+      return
     }
-  ).then(() => {
-    ElMessage.success('服务续费成功')
-    // 这里将来会调用API续费服务
-  }).catch(() => {
-    ElMessage.info('已取消续费')
-  })
-}
+    
+    await ElMessageBox.confirm(
+      `确定要续费 ${service.serviceName || service.nursingLevelName} 服务吗？`,
+      '续费确认',
+      {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'warning'
+      }
+    )
 
-const rateService = (service) => {
-  ElMessage.info('评价服务功能开发中')
-  // 这里将来会实现服务评价功能
-}
+    // 调用后端API创建服务购买记录（续费）
+    const response = await fetch('http://localhost:8990/api/service/purchase', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        residentId: currentUser.value.id,
+        residentName: currentUser.value.realName,
+        roomNumber: currentUser.value.roomNumber || '',
+        bedNumber: currentUser.value.bedNumber || '',
+        serviceId: service.serviceId || service.id,
+        serviceName: service.serviceName || service.nursingLevelName,
+        serviceLevel: service.serviceLevel || '基础',
+        price: service.price
+      })
+    })
 
-const scrollToPackages = () => {
-  const packagesSection = document.querySelector('.packages-list')
-  if (packagesSection) {
-    packagesSection.scrollIntoView({ behavior: 'smooth' })
+    const data = await response.json()
+
+    if (data.success) {
+      ElMessage.success('服务续费成功')
+      // 重新获取服务购买记录
+      await fetchMyServices()
+    } else {
+      throw new Error(data.message || '服务续费失败')
+    }
+  } catch (error) {
+    console.error('服务续费失败:', error)
+    if (error.message !== '取消') {
+      ElMessage.error('服务续费失败')
+    } else {
+      ElMessage.info('已取消续费')
+    }
   }
 }
 
@@ -510,11 +357,152 @@ const getServiceStatusText = (status) => {
   }
 }
 
-onMounted(() => {
-  // 初始化选择第一个分类
-  if (serviceCategories.value.length > 0) {
-    activeCategoryId.value = serviceCategories.value[0].id
+const scrollToPackages = () => {
+  const packagesSection = document.querySelector('.packages-list')
+  if (packagesSection) {
+    packagesSection.scrollIntoView({ behavior: 'smooth' })
   }
+}
+
+
+const fetchServicePackages = async () => {
+  try {
+    // 调用后端API获取服务套餐数据
+    const response = await fetch('http://localhost:8990/api/service/packages')
+    const data = await response.json()
+    
+    if (data.success) {
+      // 处理后端返回的数据格式，转换为前端需要的格式
+      servicePackages.value = data.data.list.map(pkg => {
+        // 解析features字段，处理不同格式
+        let features = [];
+        if (pkg.features) {
+          // 处理包含"+"的情况，例如"基础套餐+每日助浴、康复训练"
+          if (pkg.features.includes('+')) {
+            const parts = pkg.features.split('+');
+            // 基础套餐部分
+            if (parts[0].includes('、')) {
+              features = features.concat(parts[0].split('、'));
+            } else {
+              features.push(parts[0]);
+            }
+            // 额外服务部分
+            if (parts.length > 1 && parts[1].includes('、')) {
+              features = features.concat(parts[1].split('、'));
+            } else if (parts.length > 1) {
+              features.push(parts[1]);
+            }
+          } else if (pkg.features.includes('、')) {
+            // 普通逗号分隔的情况
+            features = pkg.features.split('、');
+          } else {
+            // 单个服务的情况
+            features.push(pkg.features);
+          }
+        }
+        
+        return {
+          id: pkg.id,
+          code: `SP-${String(pkg.id).padStart(3, '0')}`,
+          name: pkg.name,
+          level: pkg.level,
+          price: pkg.price ? Number(pkg.price) : 0,
+          status: pkg.enabled ? 'ACTIVE' : 'INACTIVE',
+          description: pkg.description || '暂无描述',
+          features: features
+        };
+      })
+    } else {
+      throw new Error(data.message || '获取服务套餐失败')
+    }
+  } catch (error) {
+    console.error('获取服务套餐失败:', error)
+    ElMessage.error('获取服务套餐失败')
+  }
+}
+
+// 从后端API获取老人购买的服务套餐
+const fetchMyServices = async () => {
+  try {
+    // 检查用户ID是否存在
+    if (!currentUser.value?.id) {
+      ElMessage.warning('请先登录以获取个人服务信息')
+      return
+    }
+    
+    // 调用后端API获取服务购买记录，传递当前老人的ID
+    const response = await fetch(`http://localhost:8990/api/service/purchase/records?residentId=${currentUser.value.id}`)
+    const data = await response.json()
+    
+    if (data.success) {
+      // 处理后端返回的数据格式，转换为前端需要的格式
+      myServices.value = data.data.list.map(record => ({
+        id: record.id,
+        serviceId: record.serviceId,
+        serviceName: record.serviceName,
+        startDate: record.startDate,
+        endDate: record.endDate,
+        price: record.price ? Number(record.price) : 0,
+        duration: record.duration || 1,
+        status: record.statusText === '正在生效' ? 'ACTIVE' : 'EXPIRED',
+        orderNo: record.orderNo,
+        purchaseDate: record.purchaseDate
+      }))
+    } else {
+      throw new Error(data.message || '获取我的服务失败')
+    }
+  } catch (error) {
+    console.error('获取我的服务失败:', error)
+    ElMessage.error('获取我的服务失败')
+  }
+}
+
+// 获取当前登录用户信息
+const fetchCurrentUser = async () => {
+  try {
+    // 从localStorage获取当前登录用户信息
+    const residentId = localStorage.getItem('residentId')
+    const residentName = localStorage.getItem('residentName')
+    const userName = localStorage.getItem('name')
+    
+    if (residentId) {
+      // 如果localStorage中有老人信息，直接使用
+      currentUser.value = {
+        id: parseInt(residentId),
+        realName: residentName || userName || '未知用户',
+        roomNumber: '',
+        bedNumber: ''
+      }
+      console.log('获取到的用户信息:', currentUser.value)
+    } else {
+      // 提示用户登录
+      ElMessage.error('请先登录以获取个人服务信息')
+      // 创建空用户信息
+      currentUser.value = {
+        id: null,
+        realName: '未知用户',
+        roomNumber: '',
+        bedNumber: ''
+      }
+    }
+  } catch (error) {
+    console.error('获取用户信息失败:', error)
+    ElMessage.error('获取用户信息失败')
+    // 失败时使用空用户信息
+    currentUser.value = {
+      id: null,
+      realName: '未知用户',
+      roomNumber: '',
+      bedNumber: ''
+    }
+  }
+}
+
+onMounted(async () => {
+  // 初始化加载数据
+  await fetchCurrentUser()
+  await fetchServicePackages()
+  await fetchMyServices()
 })
 </script>
 
@@ -523,62 +511,8 @@ onMounted(() => {
   padding: 20px;
 }
 
-.page-header {
-  margin-bottom: 30px;
-}
-
-.page-header h2 {
-  font-size: 24px;
-  font-weight: 600;
-  color: var(--text-primary);
-  margin-bottom: 8px;
-}
-
-.page-header p {
-  font-size: 14px;
-  color: var(--text-secondary);
-  margin: 0;
-}
-
-.packages-categories-section {
-  margin-bottom: 30px;
-}
-
-.categories-card {
-  border-radius: var(--border-radius);
-  box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.05);
-}
-
-.card-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 16px;
-  font-weight: 500;
-}
-
-.categories-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 20px;
-}
-
-.category-button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 20px;
-  border-radius: var(--border-radius);
-  transition: all 0.3s ease;
-}
-
-.category-button:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-}
-
-.packages-section {
+/* 服务套餐相关样式 */
+.service-packages-section {
   margin-bottom: 30px;
 }
 
@@ -589,7 +523,7 @@ onMounted(() => {
 
 .packages-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
   gap: 20px;
   margin-top: 20px;
 }
@@ -604,6 +538,11 @@ onMounted(() => {
 .package-item:hover {
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
   transform: translateY(-2px);
+}
+
+.package-item.active {
+  border: 2px solid var(--primary-color);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
 }
 
 .package-header {
@@ -642,7 +581,7 @@ onMounted(() => {
 }
 
 .package-features {
-  margin-bottom: 16px;
+  margin-bottom: 20px;
 }
 
 .feature-item {
@@ -666,27 +605,12 @@ onMounted(() => {
   margin-top: 4px;
 }
 
-.package-info {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 16px;
-}
-
-.info-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  color: var(--text-primary);
-}
-
 .package-actions {
   display: flex;
   gap: 10px;
 }
 
-.package-detail-section {
+.service-package-detail-section {
   margin-bottom: 30px;
 }
 
@@ -878,15 +802,6 @@ onMounted(() => {
     padding: 10px;
   }
   
-  .page-header h2 {
-    font-size: 20px;
-  }
-  
-  .categories-list {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  
   .packages-list {
     grid-template-columns: 1fr;
   }
@@ -923,10 +838,6 @@ onMounted(() => {
   
   .service-actions {
     flex-direction: column;
-  }
-  
-  .category-button {
-    justify-content: center;
   }
 }
 </style>

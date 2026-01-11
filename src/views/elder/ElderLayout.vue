@@ -57,22 +57,8 @@
               <el-icon class="menu-icon"><Bell /></el-icon>
               <span>护理与服务管理</span>
             </template>
-            <el-menu-item index="/elder/nursing/levels">护理等级</el-menu-item>
             <el-menu-item index="/elder/nursing/contents">护理内容</el-menu-item>
             <el-menu-item index="/elder/nursing/records">护理记录</el-menu-item>
-          </el-sub-menu>
-
-          <el-sub-menu index="/elder/service">
-            <template #title>
-              <el-icon class="menu-icon"><ShoppingCart /></el-icon>
-              <span>生活服务管理</span>
-            </template>
-            <el-menu-item index="/elder/service/packages">
-              服务套餐
-            </el-menu-item>
-            <el-menu-item index="/elder/service/purchase">
-              购买记录
-            </el-menu-item>
           </el-sub-menu>
         </el-menu>
       </div>
@@ -99,7 +85,7 @@
             
             <el-dropdown class="avatar-wrapper" trigger="click" @command="handleCommand">
               <div class="avatar-box">
-                <el-avatar size="30" icon="UserFilled" />
+                <el-avatar :size="30" icon="UserFilled" />
                 <el-icon class="el-icon--right"><CaretBottom /></el-icon>
               </div>
               <template #dropdown>

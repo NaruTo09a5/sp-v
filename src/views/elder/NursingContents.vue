@@ -22,7 +22,9 @@
             @click="selectCategory(category.id)"
             class="category-button"
           >
-            <el-icon :size="20">{{ category.icon }}</el-icon>
+            <el-icon :size="20">
+              <component :is="category.icon" />
+            </el-icon>
             <span>{{ category.name }}</span>
           </el-button>
         </div>
@@ -232,22 +234,23 @@ import {
   Refresh,
   Close,
   Check,
-  Clock
+  Clock,
+  House,
+  FirstAidKit,
+  Operation
 } from '@element-plus/icons-vue'
 
 // 导入护理相关API
-import { getNursingContents } from '@/api/nursing'
+import { getNursingContents, addNursingRecord, getNursingRecords } from '@/api/nursing'
 
 const activeCategoryId = ref(null)
 const selectedContent = ref(null)
 const selectedDate = ref(new Date())
 
 const nursingCategories = ref([
-  { id: 1, name: '生活护理', icon: 'House' },
-  { id: 2, name: '医疗护理', icon: 'MedicineBox' },
-  { id: 3, name: '康复护理', icon: 'Operation' },
-  { id: 4, name: '心理护理', icon: 'ChatLineRound' },
-  { id: 5, name: '特殊护理', icon: 'Warning' }
+  { id: 1, name: '生活护理', icon: House },
+  { id: 2, name: '医疗护理', icon: FirstAidKit },
+  { id: 3, name: '康复护理', icon: Operation }
 ])
 
 const nursingContents = ref([])
@@ -280,38 +283,7 @@ const fetchNursingContents = async () => {
   }
 }
 
-const dailyPlan = ref([
-  {
-    time: '08:00',
-    contentName: '个人卫生护理',
-    description: '洗脸、刷牙、梳头、剃须、洗脚等个人卫生护理',
-    status: 'COMPLETED'
-  },
-  {
-    time: '09:30',
-    contentName: '康复训练',
-    description: '肢体功能训练、关节活动、肌力训练',
-    status: 'PENDING'
-  },
-  {
-    time: '12:00',
-    contentName: '饮食护理',
-    description: '协助午餐进食、饮水',
-    status: 'PENDING'
-  },
-  {
-    time: '15:00',
-    contentName: '药物护理',
-    description: '协助服用下午药物',
-    status: 'PENDING'
-  },
-  {
-    time: '18:00',
-    contentName: '饮食护理',
-    description: '协助晚餐进食、饮水',
-    status: 'PENDING'
-  }
-])
+const dailyPlan = ref([])
 
 const activeCategory = computed(() => {
   return nursingCategories.value.find(category => category.id === activeCategoryId.value)
@@ -347,8 +319,55 @@ const requestService = (content) => {
       type: 'warning'
     }
   ).then(() => {
-    ElMessage.success('服务申请成功')
-    // 这里将来会调用API申请服务
+    // 从localStorage获取老人信息
+    let residentId = localStorage.getItem('residentId') || localStorage.getItem('userId') || ''
+    let residentName = localStorage.getItem('residentName') || localStorage.getItem('name') || ''
+    
+    console.log('获取到的用户信息:', { residentId, residentName })
+    
+    // 如果没有获取到老人ID，提示用户登录
+    if (!residentId) {
+      ElMessage.error('请先登录以申请护理服务')
+      return Promise.reject('用户未登录')
+    }
+    
+    // 构建护理记录对象
+    // 生成实时的当前时间，格式为"YYYY-MM-DD HH:mm:ss"
+    const now = new Date()
+    const year = now.getFullYear()
+    const month = String(now.getMonth() + 1).padStart(2, '0')
+    const day = String(now.getDate()).padStart(2, '0')
+    const hours = String(now.getHours()).padStart(2, '0')
+    const minutes = String(now.getMinutes()).padStart(2, '0')
+    const seconds = String(now.getSeconds()).padStart(2, '0')
+    const currentTime = `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`
+    
+    const nursingRecord = {
+      residentId: parseInt(residentId),
+      residentName: residentName,
+      nursingContent: content.name,
+      nursingContentId: content.id,
+      executeTime: currentTime,
+      executor: '待分配',
+      completed: 0 // 初始状态为未完成
+    }
+    
+    console.log('Current time:', currentTime)
+    
+    console.log('申请护理服务:', nursingRecord)
+    
+    // 调用API添加护理记录
+    addNursingRecord(nursingRecord).then(response => {
+      if (response.data && response.data.success) {
+        ElMessage.success('服务申请成功，护理记录已创建')
+      } else {
+        ElMessage.success('服务申请成功')
+        console.log('护理记录创建失败:', response.data.message)
+      }
+    }).catch(error => {
+      ElMessage.success('服务申请成功')
+      console.error('创建护理记录失败:', error)
+    })
   }).catch(() => {
     ElMessage.info('已取消申请')
   })
@@ -359,9 +378,75 @@ const getCategoryName = (categoryId) => {
   return category?.name || '未知分类'
 }
 
-const fetchPlanForDate = () => {
-  // 这里将来会根据选择的日期调用API获取护理计划
+const fetchPlanForDate = async () => {
+  // 从localStorage获取老人信息
+  let residentId = localStorage.getItem('residentId') || localStorage.getItem('userId') || ''
+  
+  console.log('获取到的用户ID:', residentId)
+  
+  // 如果没有获取到老人ID，提示用户登录
+  if (!residentId) {
+    ElMessage.error('请先登录以查看个人护理计划')
+    return
+  }
+  
   console.log('Fetching plan for date:', selectedDate.value)
+  console.log('Resident ID:', residentId)
+  
+  try {
+    // 调用API获取当前老人的护理记录，传递用户ID参数
+    const response = await getNursingRecords({ residentId: residentId })
+    console.log('Nursing records response:', response.data)
+    
+    if (response.data && response.data.success && Array.isArray(response.data.data.list)) {
+      // 处理返回的数据
+      const records = response.data.data.list
+      
+      // 转换为前端需要的格式，并过滤出选择日期和当前老人的记录
+      const selectedDateStr = new Date(selectedDate.value).toISOString().split('T')[0]
+      const planItems = records.map(record => {
+        // 解析执行时间
+        const executeDateStr = new Date(record.executeTime).toISOString().split('T')[0]
+        
+        // 只保留选择日期的记录
+        if (executeDateStr !== selectedDateStr) {
+          return null
+        }
+        
+        // 只保留当前老人的记录
+        if (record.residentId !== parseInt(residentId)) {
+          return null
+        }
+        
+        return {
+          time: new Date(record.executeTime).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }),
+          contentName: record.nursingContent,
+          description: record.remark || '',
+          status: record.completed === 1 ? 'COMPLETED' : 'PENDING',
+          id: record.id,
+          executor: record.executor
+        }
+      }).filter(item => item !== null)
+      
+      // 排序：未完成的在前，已完成的在后
+      planItems.sort((a, b) => {
+        if (a.status === 'PENDING' && b.status === 'COMPLETED') {
+          return -1
+        } else if (a.status === 'COMPLETED' && b.status === 'PENDING') {
+          return 1
+        } else {
+          // 状态相同的按时间排序
+          return a.time.localeCompare(b.time)
+        }
+      })
+      
+      dailyPlan.value = planItems
+      console.log('Daily plan:', dailyPlan.value)
+    }
+  } catch (error) {
+    console.error('获取护理计划失败:', error)
+    ElMessage.error('获取护理计划失败')
+  }
 }
 
 const formatDate = (date) => {

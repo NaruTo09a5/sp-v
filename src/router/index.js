@@ -93,11 +93,6 @@ const routes = [
 
       // 护理管理
       {
-        path: 'nursing/levels',
-        name: 'NursingLevels',
-        component: () => import('@/views/nursing/NursingLevels.vue')
-      },
-      {
         path: 'nursing/contents',
         name: 'NursingContents',
         component: () => import('@/views/nursing/NursingContents.vue')
@@ -130,7 +125,7 @@ const routes = [
       { path: 'health-monitoring/daily', component: () => import('@/views/elder/HealthMonitoringDaily.vue') },
       { path: 'health-monitoring', redirect: 'health-monitoring/daily' },
 
-      { path: 'nursing/levels', component: () => import('@/views/elder/NursingLevels.vue') },
+
       { path: 'nursing/contents', component: () => import('@/views/elder/NursingContents.vue') },
       { path: 'nursing/records', component: () => import('@/views/elder/NursingRecords.vue') },
 

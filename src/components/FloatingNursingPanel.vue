@@ -19,32 +19,6 @@
       </div>
       
       <div class="panel-body">
-        <!-- 护理级别快速入口 -->
-        <div class="quick-entry">
-          <h4><el-icon><Rank /></el-icon>护理级别</h4>
-          <div class="quick-stats">
-            <div class="stat-item">
-              <span class="stat-label">基础护理</span>
-              <span class="stat-value">{{ basicLevelCount }}</span>
-            </div>
-            <div class="stat-item">
-              <span class="stat-label">中级护理</span>
-              <span class="stat-value">{{ mediumLevelCount }}</span>
-            </div>
-            <div class="stat-item">
-              <span class="stat-label">高级护理</span>
-              <span class="stat-value">{{ advancedLevelCount }}</span>
-            </div>
-          </div>
-          <el-button 
-            type="primary" 
-            size="small"
-            @click="navigateTo('/nursing/levels')"
-          >
-            管理
-          </el-button>
-        </div>
-        
         <!-- 护理内容快速入口 -->
         <div class="quick-entry">
           <h4><el-icon><Document /></el-icon>护理内容</h4>
@@ -127,11 +101,10 @@
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { getNursingLevels, getNursingContents, getNursingRecords } from '@/api/nursing'
+import { getNursingContents, getNursingRecords } from '@/api/nursing'
 import {
   House,
   Close,
-  Rank,
   Document,
   EditPen,
   Plus,
@@ -145,9 +118,6 @@ const router = useRouter()
 const isPanelOpen = ref(false)
 
 // 统计数据
-const basicLevelCount = ref(0)
-const mediumLevelCount = ref(0)
-const advancedLevelCount = ref(0)
 const dailyContentCount = ref(0)
 const medicalContentCount = ref(0)
 const mentalContentCount = ref(0)
@@ -158,15 +128,6 @@ const lastUpdateTime = ref('')
 // 更新数据
 const updateStats = async () => {
   try {
-    // 获取护理级别统计
-    const levelsRes = await getNursingLevels({ page: 1, pageSize: 100 })
-    if (levelsRes.data.success) {
-      const levels = levelsRes.data.data.list
-      basicLevelCount.value = levels.filter(l => l.level === 1).length
-      mediumLevelCount.value = levels.filter(l => l.level === 2).length
-      advancedLevelCount.value = levels.filter(l => l.level === 3).length
-    }
-    
     // 获取护理内容统计
     const contentsRes = await getNursingContents({ page: 1, pageSize: 100 })
     if (contentsRes.data.success) {

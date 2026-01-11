@@ -248,102 +248,62 @@ const pageSize = ref(10)
 const dialogVisible = ref(false)
 const selectedOrder = ref(null)
 
-const purchaseOrders = ref([
-  {
-    id: 1,
-    orderNo: 'ORD-20240101-001',
-    serviceName: '基础生活照料套餐',
-    serviceType: 'LIFE',
-    amount: 800,
-    orderDate: '2023-12-30',
-    paymentDate: '2023-12-30',
-    status: 'COMPLETED',
-    paymentMethod: '支付宝',
-    serviceStartDate: '2024-01-01',
-    serviceEndDate: '2024-01-31',
-    serviceDetails: '为老人提供基础的生活照料服务，包括日常起居、个人卫生、饮食协助等。',
-    paymentDetails: [
-      { label: '支付方式', value: '支付宝' },
-      { label: '支付时间', value: '2023-12-30 10:30:00' },
-      { label: '交易号', value: '2023123010300001' },
-      { label: '支付状态', value: '支付成功' }
-    ]
-  },
-  {
-    id: 2,
-    orderNo: 'ORD-20231201-001',
-    serviceName: '精神慰藉套餐',
-    serviceType: 'PSYCHO',
-    amount: 600,
-    orderDate: '2023-11-28',
-    paymentDate: '2023-11-28',
-    status: 'COMPLETED',
-    paymentMethod: '微信支付',
-    serviceStartDate: '2023-12-01',
-    serviceEndDate: '2023-12-31',
-    serviceDetails: '为老人提供精神慰藉和心理支持服务，包括聊天陪伴、心理疏导等。',
-    paymentDetails: [
-      { label: '支付方式', value: '微信支付' },
-      { label: '支付时间', value: '2023-11-28 14:20:00' },
-      { label: '交易号', value: '2023112814200001' },
-      { label: '支付状态', value: '支付成功' }
-    ]
-  },
-  {
-    id: 3,
-    orderNo: 'ORD-20240107-001',
-    serviceName: '专业医疗护理套餐',
-    serviceType: 'MEDICAL',
-    amount: 1500,
-    orderDate: '2024-01-07',
-    paymentDate: null,
-    status: 'PROCESSING',
-    paymentMethod: null,
-    serviceStartDate: '2024-01-08',
-    serviceEndDate: '2024-02-07',
-    serviceDetails: '为需要医疗护理的老人提供专业的医疗护理服务，包括药物管理、伤口护理等。'
-  },
-  {
-    id: 4,
-    orderNo: 'ORD-20231101-001',
-    serviceName: '康复理疗套餐',
-    serviceType: 'REHAB',
-    amount: 1200,
-    orderDate: '2023-10-28',
-    paymentDate: '2023-10-28',
-    status: 'COMPLETED',
-    paymentMethod: '银行转账',
-    serviceStartDate: '2023-11-01',
-    serviceEndDate: '2023-11-30',
-    serviceDetails: '为需要康复理疗的老人提供专业的康复训练和理疗服务，帮助恢复身体功能。',
-    paymentDetails: [
-      { label: '支付方式', value: '银行转账' },
-      { label: '支付时间', value: '2023-10-28 09:15:00' },
-      { label: '交易号', value: '2023102809150001' },
-      { label: '支付状态', value: '支付成功' }
-    ]
-  },
-  {
-    id: 5,
-    orderNo: 'ORD-20231001-001',
-    serviceName: '综合护理套餐',
-    serviceType: 'NURSING',
-    amount: 2500,
-    orderDate: '2023-09-28',
-    paymentDate: '2023-09-28',
-    status: 'COMPLETED',
-    paymentMethod: '支付宝',
-    serviceStartDate: '2023-10-01',
-    serviceEndDate: '2023-10-31',
-    serviceDetails: '为老人提供全方位的综合护理服务，包括生活照料、医疗护理、康复理疗和精神慰藉。',
-    paymentDetails: [
-      { label: '支付方式', value: '支付宝' },
-      { label: '支付时间', value: '2023-09-28 16:45:00' },
-      { label: '交易号', value: '2023092816450001' },
-      { label: '支付状态', value: '支付成功' }
-    ]
+// 从后端API获取购买记录
+const purchaseOrders = ref([])
+const loading = ref(false)
+
+// 获取购买记录的函数
+const fetchPurchaseOrders = async () => {
+  loading.value = true
+  try {
+    // 从localStorage获取老人ID
+    const userInfo = localStorage.getItem('userInfo')
+    let residentId = ''
+    if (userInfo) {
+      try {
+        const user = JSON.parse(userInfo)
+        residentId = user.id || ''
+      } catch (error) {
+        console.error('解析用户信息失败:', error)
+      }
+    }
+    
+    // 调用后端API获取购买记录
+    const response = await fetch(`http://localhost:8990/api/service/purchase/records?residentId=${residentId}`)
+    const data = await response.json()
+    
+    if (data.success) {
+      // 转换后端数据格式为前端需要的格式
+      purchaseOrders.value = data.data.list.map(record => ({
+        id: record.id,
+        orderNo: record.orderNo,
+        serviceName: record.serviceName,
+        serviceType: 'LIFE', // 根据实际情况从后端获取
+        amount: record.price || 0,
+        orderDate: record.purchaseDate ? new Date(record.purchaseDate).toISOString().split('T')[0] : '',
+        paymentDate: record.purchaseDate ? new Date(record.purchaseDate).toISOString().split('T')[0] : '',
+        status: record.status === '有效' ? 'COMPLETED' : 'PROCESSING',
+        paymentMethod: '支付宝', // 根据实际情况从后端获取
+        serviceStartDate: record.purchaseDate ? new Date(record.purchaseDate).toISOString().split('T')[0] : '',
+        serviceEndDate: record.expireDate ? new Date(record.expireDate).toISOString().split('T')[0] : '',
+        serviceDetails: record.serviceName,
+        paymentDetails: [
+          { label: '支付方式', value: '支付宝' },
+          { label: '支付时间', value: record.purchaseDate || '' },
+          { label: '交易号', value: record.orderNo || '' },
+          { label: '支付状态', value: '支付成功' }
+        ]
+      }))
+    } else {
+      ElMessage.error('获取购买记录失败')
+    }
+  } catch (error) {
+    console.error('获取购买记录失败:', error)
+    ElMessage.error('获取购买记录失败')
+  } finally {
+    loading.value = false
   }
-])
+
 
 const totalOrders = computed(() => purchaseOrders.value.length)
 const totalAmount = computed(() => {
@@ -447,6 +407,8 @@ const getStatusText = (status) => {
 onMounted(() => {
   // 初始化加载数据
   console.log('Purchase records page mounted')
+  // 获取购买记录
+  fetchPurchaseOrders()
 })
 </script>
 
